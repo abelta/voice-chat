@@ -1,6 +1,9 @@
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, ipcMain } from 'electron'
 import started from 'electron-squirrel-startup'
 import path from 'node:path'
+import { spawn } from 'child_process';
+
+let pythonProcess: any = null
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (started) {
@@ -28,10 +31,30 @@ const createWindow = () => {
   mainWindow.webContents.openDevTools()
 }
 
+function startPythonProcess() {
+  const scriptPath = path.join(__dirname, '../../python/audio_processor.py');
+  pythonProcess = spawn('python3', [scriptPath]);
+
+  pythonProcess.stdout.on('data', (data: Buffer) => {
+    console.log(`Python stdout: ${data.toString()}`);
+  });
+
+  pythonProcess.stderr.on('data', (data: Buffer) => {
+    console.error(`Python stderr: ${data.toString()}`);
+  });
+
+  pythonProcess.on('close', (code: number) => {
+    console.log(`Python process exited with code ${code}`);
+  });
+}
+
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
-app.on('ready', createWindow)
+app.on('ready', () => {
+  createWindow()
+  startPythonProcess()
+})
 
 // Quit when all windows are closed, except on macOS. There, it's common
 // for applications and their menu bar to stay active until the user quits
@@ -49,6 +72,19 @@ app.on('activate', () => {
     createWindow()
   }
 })
+
+ipcMain.on('audio-chunk', (event, audioData: Uint8Array) => {
+  if (pythonProcess && pythonProcess.stdin.writable) {
+    // Send audio data to Python process
+    pythonProcess.stdin.write(Buffer.from(audioData));
+  }
+});
+
+app.on('quit', () => {
+  if (pythonProcess) {
+    pythonProcess.kill();
+  }
+});
 
 // In this file you can include the rest of your app's specific main process
 // code. You can also put them in separate files and import them here.
