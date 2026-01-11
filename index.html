@@ -3,11 +3,46 @@
   <head>
     <meta charset="UTF-8" />
     <title>Hello World!</title>
-
   </head>
-  <body>
-    <h1>💖 Hello World!</h1>
-    <p>Welcome to your Electron application.</p>
+  <body class="min-h-screen">
+    <main class="min-h-screen bg-slate-950 text-slate-100">
+      <section class="mx-auto flex max-w-3xl flex-col gap-4 px-6 py-12">
+        <header class="flex items-center gap-3">
+          <div
+            class="h-10 w-10 rounded-full bg-gradient-to-br from-cyan-400 via-blue-500 to-indigo-600"
+            aria-hidden="true"
+          ></div>
+          <div>
+            <p class="text-sm uppercase tracking-[0.12em] text-slate-400">
+              Electron + Vite + Tailwind
+            </p>
+            <h1 class="text-3xl font-semibold tracking-tight">Hello World</h1>
+          </div>
+        </header>
+        <p class="text-lg text-slate-300">
+          Welcome to your Electron application. Tailwind is configured, so you can style quickly
+          with utility classes.
+        </p>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div
+            class="rounded-xl border border-slate-800 bg-slate-900/60 p-4 shadow-lg shadow-slate-900/50"
+          >
+            <p class="text-sm font-semibold text-slate-200">Get Started</p>
+            <p class="text-sm text-slate-400">
+              Edit src/renderer.ts or add components in src to build your UI.
+            </p>
+          </div>
+          <div
+            class="rounded-xl border border-slate-800 bg-slate-900/60 p-4 shadow-lg shadow-slate-900/50"
+          >
+            <p class="text-sm font-semibold text-slate-200">Styling</p>
+            <p class="text-sm text-slate-400">
+              Use Tailwind utility classes; customize the theme in tailwind.config.cjs.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
     <script type="module" src="/src/renderer.ts"></script>
   </body>
 </html>
