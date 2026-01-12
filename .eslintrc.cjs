@@ -2,6 +2,7 @@ module.exports = {
   root: true,
   env: {
     es2022: true,
+    node: true,
   },
   parser: '@typescript-eslint/parser',
   parserOptions: {
@@ -26,6 +27,11 @@ module.exports = {
   },
   ignorePatterns: ['dist', '.vite', 'out', 'node_modules'],
   overrides: [
+    {
+      files: ['*.cjs'],
+      parser: 'espree',
+      parserOptions: { sourceType: 'script' },
+    },
     {
       files: ['src/main.ts', 'src/preload.ts'],
       env: { node: true },
