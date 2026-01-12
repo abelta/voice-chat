@@ -1,7 +1,7 @@
+import { spawn } from 'child_process'
 import { app, BrowserWindow, ipcMain } from 'electron'
 import started from 'electron-squirrel-startup'
 import path from 'node:path'
-import { spawn } from 'child_process';
 
 let pythonProcess: any = null
 
@@ -32,20 +32,20 @@ const createWindow = () => {
 }
 
 function startPythonProcess() {
-  const scriptPath = path.join(__dirname, '../../python/audio_processor.py');
-  pythonProcess = spawn('python3', [scriptPath]);
+  const scriptPath = path.join(__dirname, '../../python/audio_processor.py')
+  pythonProcess = spawn('python3', [scriptPath])
 
   pythonProcess.stdout.on('data', (data: Buffer) => {
-    console.log(`Python stdout: ${data.toString()}`);
-  });
+    console.log(`Python stdout: ${data.toString()}`)
+  })
 
   pythonProcess.stderr.on('data', (data: Buffer) => {
-    console.error(`Python stderr: ${data.toString()}`);
-  });
+    console.error(`Python stderr: ${data.toString()}`)
+  })
 
   pythonProcess.on('close', (code: number) => {
-    console.log(`Python process exited with code ${code}`);
-  });
+    console.log(`Python process exited with code ${code}`)
+  })
 }
 
 // This method will be called when Electron has finished
@@ -76,15 +76,15 @@ app.on('activate', () => {
 ipcMain.on('audio-chunk', (event, audioData: Uint8Array) => {
   if (pythonProcess && pythonProcess.stdin.writable) {
     // Send audio data to Python process
-    pythonProcess.stdin.write(Buffer.from(audioData));
+    pythonProcess.stdin.write(Buffer.from(audioData))
   }
-});
+})
 
 app.on('quit', () => {
   if (pythonProcess) {
-    pythonProcess.kill();
+    pythonProcess.kill()
   }
-});
+})
 
 // In this file you can include the rest of your app's specific main process
 // code. You can also put them in separate files and import them here.
