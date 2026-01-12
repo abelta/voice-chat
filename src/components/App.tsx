@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 
-import { useMicrophone } from '../hooks/useMicrophone'
+import { useMicrophone } from '@/hooks/useMicrophone'
 
 export default function App() {
   const { isListening, error, audioLevel, startListening, stopListening } = useMicrophone()
