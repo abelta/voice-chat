@@ -2,23 +2,22 @@ import sys
 import struct
 import json
 import numpy as np
-from transformers import pipeline
+import torch
+from transformers import WhisperProcessor, WhisperForConditionalGeneration
 
-# Load Whisper tiny model for Spanish transcription
-asr_pipeline = None
+# Load Whisper tiny model for transcription
+processor = None
+model = None
 
 def initialize_model():
     """Initialize the Whisper model (lazy load)"""
-    global asr_pipeline
-    if asr_pipeline is None:
+    global processor, model
+    if processor is None or model is None:
         print("Loading Whisper tiny model...", file=sys.stderr)
         sys.stderr.flush()
-        asr_pipeline = pipeline(
-            "automatic-speech-recognition",
-            model="openai/whisper-tiny",
-            device=-1,  # CPU
-            ignore_warning=True,  # Suppress experimental warnings
-        )
+        processor = WhisperProcessor.from_pretrained("openai/whisper-tiny")
+        model = WhisperForConditionalGeneration.from_pretrained("openai/whisper-tiny")
+        model.eval()  # Set to evaluation mode
         print("Model loaded successfully", file=sys.stderr)
         sys.stderr.flush()
 
@@ -51,7 +50,7 @@ def process_audio_chunk(audio_data: bytes):
     initialize_model()
 
     try:
-        # Decode Opus to PCM
+        # Decode audio to PCM
         audio_array = decode_opus_to_pcm(audio_data)
 
         if len(audio_array) == 0:
@@ -59,12 +58,23 @@ def process_audio_chunk(audio_data: bytes):
             sys.stderr.flush()
             return
 
-        print(f"Transcribing {len(audio_array)/16000:.2f}s of audio...", file=sys.stderr)
+        duration_s = len(audio_array) / 16000.0
+        print(f"Transcribing {duration_s:.2f}s of audio...", file=sys.stderr)
         sys.stderr.flush()
 
-        # Run ASR - Whisper expects 16kHz mono audio
-        result = asr_pipeline(audio_array)
-        transcript = result["text"].strip()
+        # Prepare audio for Whisper (expects 16kHz mono)
+        inputs = processor(audio_array, sampling_rate=16000, return_tensors="pt")
+
+        # Generate transcription with Spanish language detection
+        # Force Spanish to improve accuracy for Spanish speech
+        with torch.no_grad():
+            predicted_ids = model.generate(
+                inputs["input_features"],
+                language="es"  # Force Spanish language
+            )
+
+        # Decode to text
+        transcript = processor.batch_decode(predicted_ids, skip_special_tokens=True)[0].strip()
 
         if transcript:
             # Send transcript to stdout as JSON (main process reads this)
@@ -72,9 +82,14 @@ def process_audio_chunk(audio_data: bytes):
             print(output, flush=True)
             print(f"Transcript: {transcript}", file=sys.stderr)
             sys.stderr.flush()
+        else:
+            print("Warning: Empty transcription result", file=sys.stderr)
+            sys.stderr.flush()
 
     except Exception as e:
         print(f"Error transcribing audio: {e}", file=sys.stderr)
+        import traceback
+        traceback.print_exc(file=sys.stderr)
         sys.stderr.flush()
 
 def read_exact(n: int) -> bytes:
