@@ -31,12 +31,27 @@ const createWindow = () => {
   mainWindow.webContents.openDevTools()
 }
 
-function startPythonProcess() {
+function startPythonAudioProcess() {
   const scriptPath = path.join(__dirname, '../../python/audio_processor.py')
   pythonProcess = spawn('python3', [scriptPath])
 
   pythonProcess.stdout.on('data', (data: Buffer) => {
-    console.log(`Python stdout: ${data.toString()}`)
+    // Parse JSON transcripts from Python stdout
+    const lines = data.toString().trim().split('\n')
+    for (const line of lines) {
+      try {
+        const parsed = JSON.parse(line)
+        if (parsed.type === 'transcript') {
+          // Send transcript to all renderer windows
+          BrowserWindow.getAllWindows().forEach((win) => {
+            win.webContents.send('transcript', parsed.text)
+          })
+        }
+      } catch {
+        // Not JSON, just log it
+        console.log(`Python stdout: ${line}`)
+      }
+    }
   })
 
   pythonProcess.stderr.on('data', (data: Buffer) => {
@@ -53,7 +68,7 @@ function startPythonProcess() {
 // Some APIs can only be used after this event occurs.
 app.on('ready', () => {
   createWindow()
-  startPythonProcess()
+  startPythonAudioProcess()
 })
 
 // Quit when all windows are closed, except on macOS. There, it's common

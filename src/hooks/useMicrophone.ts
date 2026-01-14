@@ -126,27 +126,33 @@ export function useMicrophone() {
       }
       updateLevelAndVAD()
 
-      // Recording (buffer chunks while speaking)
-      const mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' })
-      mediaRecorderRef.current = mediaRecorder
+      // Use ScriptProcessorNode to capture raw audio samples at 48kHz
+      // This gives us clean PCM data without the fragmentation issues of MediaRecorder
+      const bufferSize = 4096
+      const scriptNode = audioContext.createScriptProcessor(bufferSize, 1, 1)
 
-      mediaRecorder.ondataavailable = (event) => {
-        if (event.data && event.data.size > 0) {
-          // Only buffer chunks while speaking
-          if (isSpeakingRef.current) {
-            chunkBufferRef.current.push(event.data)
-            totalBytesRef.current += event.data.size
-            // Flush if segment grows too large
-            if (totalBytesRef.current >= MAX_SEGMENT_BYTES) {
-              isSpeakingRef.current = false
-              void sendBufferedSegment()
-            }
+      scriptNode.onaudioprocess = (event) => {
+        if (isSpeakingRef.current) {
+          const inputData = event.inputBuffer.getChannelData(0)
+          // Convert float32 to int16 and buffer it
+          const int16Data = new Int16Array(inputData.length)
+          for (let i = 0; i < inputData.length; i++) {
+            int16Data[i] = Math.max(-1, Math.min(1, inputData[i])) * 0x7fff
+          }
+
+          chunkBufferRef.current.push(new Blob([int16Data], { type: 'audio/pcm' }))
+          totalBytesRef.current += int16Data.byteLength
+
+          // Flush if segment grows too large
+          if (totalBytesRef.current >= MAX_SEGMENT_BYTES) {
+            isSpeakingRef.current = false
+            void sendBufferedSegment()
           }
         }
       }
 
-      // Small timeslice for responsive segmentation
-      mediaRecorder.start(250)
+      source.connect(scriptNode)
+      scriptNode.connect(audioContext.destination)
 
       setIsListening(true)
       setError(null)
@@ -160,9 +166,6 @@ export function useMicrophone() {
     // Flush any remaining segment
     void sendBufferedSegment()
 
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-      mediaRecorderRef.current.stop()
-    }
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop())
       streamRef.current = null

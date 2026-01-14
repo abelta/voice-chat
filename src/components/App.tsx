@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 
 import { useMicrophone } from '@/hooks/useMicrophone'
 
@@ -13,6 +13,17 @@ export default function App() {
     startListening,
     stopListening,
   } = useMicrophone()
+
+  const [transcripts, setTranscripts] = useState<string[]>([])
+
+  // Listen for transcripts from Python process
+  useEffect(() => {
+    if (window.electron?.onTranscript) {
+      window.electron.onTranscript((text: string) => {
+        setTranscripts((prev) => [...prev, text])
+      })
+    }
+  }, [])
 
   // Restart when device changes
   useEffect(() => {
@@ -90,6 +101,31 @@ export default function App() {
           </p>
           {error && <p className="mt-2 text-xs text-red-400">{error}</p>}
         </div>
+
+        {/* Transcription Display */}
+        {transcripts.length > 0 && (
+          <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 shadow-lg shadow-slate-900/50">
+            <div className="mb-3 flex items-center justify-between">
+              <p className="text-sm font-semibold text-slate-200">Transcriptions</p>
+              <button
+                onClick={() => setTranscripts([])}
+                className="text-xs text-slate-400 hover:text-slate-200 transition-colors"
+              >
+                Clear
+              </button>
+            </div>
+            <div className="space-y-2 max-h-96 overflow-y-auto">
+              {transcripts.map((text, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-lg bg-slate-800/50 px-3 py-2 text-sm text-slate-200"
+                >
+                  {text}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
     </main>
   )
