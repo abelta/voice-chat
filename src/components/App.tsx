@@ -15,12 +15,32 @@ export default function App() {
   } = useMicrophone()
 
   const [transcripts, setTranscripts] = useState<string[]>([])
+  const [modelLoading, setModelLoading] = useState(false)
+  const [modelMessage, setModelMessage] = useState<string>('')
 
   // Listen for transcripts from Python process
   useEffect(() => {
     if (window.electron?.onTranscript) {
       window.electron.onTranscript((text: string) => {
         setTranscripts((prev) => [...prev, text])
+      })
+    }
+  }, [])
+
+  // Listen for model progress
+  useEffect(() => {
+    if (window.electron?.onModelProgress) {
+      window.electron.onModelProgress((status: string, message: string) => {
+        if (status === 'loading') {
+          setModelLoading(true)
+          setModelMessage(message)
+        } else if (status === 'ready') {
+          setModelLoading(false)
+          setModelMessage('')
+        } else if (status === 'error') {
+          setModelLoading(false)
+          setModelMessage(`Error: ${message}`)
+        }
       })
     }
   }, [])
@@ -63,6 +83,22 @@ export default function App() {
           Welcome to your Electron application. React and Tailwind are configured, so you can build
           components with React and style them with utility classes.
         </p>
+
+        {/* Model Loading Progress */}
+        {modelLoading && (
+          <div className="rounded-xl border border-blue-700 bg-blue-900/40 p-6 shadow-lg">
+            <div className="flex items-center gap-3">
+              <div className="h-5 w-5 animate-spin rounded-full border-2 border-blue-400 border-t-transparent"></div>
+              <div className="flex-1">
+                <p className="text-sm font-semibold text-blue-200">{modelMessage}</p>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-700">
+                  <div className="h-full w-full animate-pulse bg-gradient-to-r from-blue-400 to-cyan-400"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 shadow-lg shadow-slate-900/50">
           <p className="mb-4 text-sm font-semibold text-slate-200">Microphone</p>
 

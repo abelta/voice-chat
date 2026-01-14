@@ -10,4 +10,9 @@ contextBridge.exposeInMainWorld('electron', {
   onTranscript: (callback: (text: string) => void) => {
     ipcRenderer.on('transcript', (_event, text: string) => callback(text))
   },
+  onModelProgress: (callback: (status: string, message: string) => void) => {
+    ipcRenderer.on('model-progress', (_event, data: { status: string; message: string }) => {
+      callback(data.status, data.message)
+    })
+  },
 })

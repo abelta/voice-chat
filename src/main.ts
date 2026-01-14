@@ -1,9 +1,9 @@
-import { spawn } from 'child_process'
+import { spawn, ChildProcess } from 'child_process'
 import { app, BrowserWindow, ipcMain } from 'electron'
 import started from 'electron-squirrel-startup'
 import path from 'node:path'
 
-let pythonProcess: any = null
+let pythonProcess: ChildProcess | null = null
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (started) {
@@ -36,7 +36,7 @@ function startPythonAudioProcess() {
   pythonProcess = spawn('python3', [scriptPath])
 
   pythonProcess.stdout.on('data', (data: Buffer) => {
-    // Parse JSON transcripts from Python stdout
+    // Parse JSON from Python stdout
     const lines = data.toString().trim().split('\n')
     for (const line of lines) {
       try {
@@ -46,16 +46,20 @@ function startPythonAudioProcess() {
           BrowserWindow.getAllWindows().forEach((win) => {
             win.webContents.send('transcript', parsed.text)
           })
+        } else if (parsed.type === 'model_progress') {
+          // Send model progress to all renderer windows
+          BrowserWindow.getAllWindows().forEach((win) => {
+            win.webContents.send('model-progress', {
+              status: parsed.status,
+              message: parsed.message,
+            })
+          })
         }
       } catch {
         // Not JSON, just log it
         console.log(`Python stdout: ${line}`)
       }
     }
-  })
-
-  pythonProcess.stderr.on('data', (data: Buffer) => {
-    console.error(`Python stderr: ${data.toString()}`)
   })
 
   pythonProcess.on('close', (code: number) => {

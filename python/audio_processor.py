@@ -13,13 +13,31 @@ def initialize_model():
     """Initialize the Whisper model (lazy load)"""
     global processor, model
     if processor is None or model is None:
+        # Send progress to stdout (main process reads this)
+        progress_msg = json.dumps({"type": "model_progress", "status": "loading", "message": "Loading Whisper tiny model..."})
+        print(progress_msg, flush=True)
         print("Loading Whisper tiny model...", file=sys.stderr)
         sys.stderr.flush()
-        processor = WhisperProcessor.from_pretrained("openai/whisper-tiny")
-        model = WhisperForConditionalGeneration.from_pretrained("openai/whisper-tiny")
-        model.eval()  # Set to evaluation mode
-        print("Model loaded successfully", file=sys.stderr)
-        sys.stderr.flush()
+
+        try:
+            processor = WhisperProcessor.from_pretrained("openai/whisper-tiny")
+            progress_msg = json.dumps({"type": "model_progress", "status": "loading", "message": "Loading model weights..."})
+            print(progress_msg, flush=True)
+
+            model = WhisperForConditionalGeneration.from_pretrained("openai/whisper-tiny")
+            model.eval()  # Set to evaluation mode
+
+            # Send completion message
+            progress_msg = json.dumps({"type": "model_progress", "status": "ready", "message": "Model loaded successfully"})
+            print(progress_msg, flush=True)
+            print("Model loaded successfully", file=sys.stderr)
+            sys.stderr.flush()
+        except Exception as e:
+            error_msg = json.dumps({"type": "model_progress", "status": "error", "message": f"Error loading model: {str(e)}"})
+            print(error_msg, flush=True)
+            print(f"Error loading model: {e}", file=sys.stderr)
+            sys.stderr.flush()
+            raise
 
 def decode_opus_to_pcm(audio_data: bytes) -> np.ndarray:
     """Convert raw int16 PCM at 48kHz mono to float32 at 16kHz mono"""

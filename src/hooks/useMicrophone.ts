@@ -10,7 +10,6 @@ export function useMicrophone() {
   const analyserRef = useRef<AnalyserNode | null>(null)
   const audioCtxRef = useRef<AudioContext | null>(null)
   const animationRef = useRef<number | null>(null)
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null)
 
   // VAD state
   const isSpeakingRef = useRef(false)
