@@ -3,13 +3,35 @@ import { useEffect } from 'react'
 import { useMicrophone } from '@/hooks/useMicrophone'
 
 export default function App() {
-  const { isListening, error, audioLevel, startListening, stopListening } = useMicrophone()
+  const {
+    isListening,
+    error,
+    audioLevel,
+    devices,
+    selectedDeviceId,
+    setSelectedDeviceId,
+    startListening,
+    stopListening,
+  } = useMicrophone()
+
+  // Restart when device changes
+  useEffect(() => {
+    if (isListening) {
+      stopListening()
+      setTimeout(() => startListening(), 100)
+    }
+  }, [selectedDeviceId])
 
   // Always start listening on mount; stop on unmount.
   useEffect(() => {
     startListening()
     return () => stopListening()
   }, [])
+
+  const isBluetooth = (device: MediaDeviceInfo) => {
+    const label = device.label.toLowerCase()
+    return label.includes('bluetooth') || label.includes('headset')
+  }
 
   return (
     <main className="min-h-screen bg-slate-950 text-slate-100">
@@ -32,6 +54,31 @@ export default function App() {
         </p>
         <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 shadow-lg shadow-slate-900/50">
           <p className="mb-4 text-sm font-semibold text-slate-200">Microphone</p>
+
+          {/* Device Selector */}
+          <div className="mb-4">
+            <label htmlFor="mic-device" className="mb-1.5 block text-xs text-slate-400">
+              Input Device
+            </label>
+            <select
+              id="mic-device"
+              value={selectedDeviceId}
+              onChange={(e) => setSelectedDeviceId(e.target.value)}
+              className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-200 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            >
+              <option value="auto">🎯 Auto (Avoid Bluetooth)</option>
+              {devices.map((device) => (
+                <option key={device.deviceId} value={device.deviceId}>
+                  {isBluetooth(device) ? '🎧 ' : '🎤 '}
+                  {device.label || `Microphone ${device.deviceId.slice(0, 8)}`}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1.5 text-xs text-slate-500">
+              ⚠️ Bluetooth mics degrade all system audio quality
+            </p>
+          </div>
+
           <div className="mb-2 h-2 overflow-hidden rounded-full bg-slate-800">
             <div
               className="h-full bg-gradient-to-r from-cyan-400 to-blue-500 transition-all duration-100"

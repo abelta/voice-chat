@@ -1,9 +1,11 @@
-import { useState, useRef, useCallback } from 'react'
+import { useState, useRef, useCallback, useEffect } from 'react'
 
 export function useMicrophone() {
   const [isListening, setIsListening] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [audioLevel, setAudioLevel] = useState(0)
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([])
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string>('auto')
   const streamRef = useRef<MediaStream | null>(null)
   const analyserRef = useRef<AnalyserNode | null>(null)
   const audioCtxRef = useRef<AudioContext | null>(null)
@@ -18,6 +20,18 @@ export function useMicrophone() {
   const MAX_SEGMENT_BYTES = 10 * 1024 * 1024 // 10MB cap per segment
   const VAD_THRESHOLD_RMS = 0.02 // tweak as needed
   const VAD_MIN_SILENCE_MS = 600 // silence duration to consider end-of-speech
+
+  // Enumerate devices on mount
+  useEffect(() => {
+    const loadDevices = async () => {
+      const deviceList = await navigator.mediaDevices.enumerateDevices()
+      setDevices(deviceList.filter((d) => d.kind === 'audioinput'))
+    }
+    loadDevices()
+    // Listen for device changes
+    navigator.mediaDevices.addEventListener('devicechange', loadDevices)
+    return () => navigator.mediaDevices.removeEventListener('devicechange', loadDevices)
+  }, [])
 
   const sendBufferedSegment = useCallback(async () => {
     if (chunkBufferRef.current.length === 0) return
@@ -38,15 +52,47 @@ export function useMicrophone() {
 
   const startListening = useCallback(async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      let deviceId: string | undefined
+
+      if (selectedDeviceId === 'auto') {
+        // Auto-select: Find a non-Bluetooth microphone to preserve audio quality
+        const deviceList = await navigator.mediaDevices.enumerateDevices()
+        const audioInputs = deviceList.filter((d) => d.kind === 'audioinput')
+        const nonBluetoothMic = audioInputs.find(
+          (d) =>
+            !d.label.toLowerCase().includes('bluetooth') &&
+            !d.label.toLowerCase().includes('headset'),
+        )
+        deviceId = nonBluetoothMic?.deviceId
+      } else {
+        // Use explicitly selected device
+        deviceId = selectedDeviceId
+      }
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          deviceId: deviceId ? { exact: deviceId } : undefined,
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+          sampleRate: 48000,
+          channelCount: 1,
+        },
+      })
       streamRef.current = stream
 
-      // Analysis
-      const audioContext = new AudioContext()
+      // Analysis using AudioContext with explicit high sample rate
+      // Create context with matching sample rate to prevent system resampling
+      const audioContext = new AudioContext({
+        sampleRate: 48000,
+        latencyHint: 'interactive',
+      })
       audioCtxRef.current = audioContext
       const analyser = audioContext.createAnalyser()
       analyser.fftSize = 2048
       const source = audioContext.createMediaStreamSource(stream)
+      // Connect to analyser but DO NOT connect to destination
+      // This prevents the audio routing from forcing system into low-quality mode
       source.connect(analyser)
       analyserRef.current = analyser
 
@@ -108,7 +154,7 @@ export function useMicrophone() {
       setError(err instanceof Error ? err.message : 'Failed to access microphone')
       setIsListening(false)
     }
-  }, [sendBufferedSegment])
+  }, [sendBufferedSegment, selectedDeviceId])
 
   const stopListening = useCallback(() => {
     // Flush any remaining segment
@@ -134,5 +180,14 @@ export function useMicrophone() {
     setAudioLevel(0)
   }, [sendBufferedSegment])
 
-  return { isListening, error, audioLevel, startListening, stopListening }
+  return {
+    isListening,
+    error,
+    audioLevel,
+    devices,
+    selectedDeviceId,
+    setSelectedDeviceId,
+    startListening,
+    stopListening,
+  }
 }
