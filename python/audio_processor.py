@@ -3,28 +3,30 @@ import struct
 import json
 import numpy as np
 import torch
+from scipy import signal
 from transformers import WhisperProcessor, WhisperForConditionalGeneration
 
 # Load Whisper tiny model for transcription
 processor = None
 model = None
+current_language = "es"  # Default to Spanish
 
 def initialize_model():
     """Initialize the Whisper model (lazy load)"""
     global processor, model
     if processor is None or model is None:
         # Send progress to stdout (main process reads this)
-        progress_msg = json.dumps({"type": "model_progress", "status": "loading", "message": "Loading Whisper tiny model..."})
+        progress_msg = json.dumps({"type": "model_progress", "status": "loading", "message": "Loading Whisper base model..."})
         print(progress_msg, flush=True)
-        print("Loading Whisper tiny model...", file=sys.stderr)
+        print("Loading Whisper base model...", file=sys.stderr)
         sys.stderr.flush()
 
         try:
-            processor = WhisperProcessor.from_pretrained("openai/whisper-tiny")
+            processor = WhisperProcessor.from_pretrained("openai/whisper-base")
             progress_msg = json.dumps({"type": "model_progress", "status": "loading", "message": "Loading model weights..."})
             print(progress_msg, flush=True)
 
-            model = WhisperForConditionalGeneration.from_pretrained("openai/whisper-tiny")
+            model = WhisperForConditionalGeneration.from_pretrained("openai/whisper-base")
             model.eval()  # Set to evaluation mode
 
             # Send completion message
@@ -51,9 +53,10 @@ def decode_opus_to_pcm(audio_data: bytes) -> np.ndarray:
         # Convert to float32 normalized [-1, 1]
         audio_float32 = audio_int16.astype(np.float32) / 32768.0
 
-        # Resample from 48kHz to 16kHz using simple decimation (take every 3rd sample)
-        # For higher quality, use scipy.signal.resample, but this is fast and good enough
-        audio_16khz = audio_float32[::3]
+        # Resample from 48kHz to 16kHz using scipy (proper filter-based resampling)
+        # This preserves audio quality better than simple decimation
+        num_samples_16khz = int(len(audio_float32) * 16000 / 48000)
+        audio_16khz = signal.resample(audio_float32, num_samples_16khz)
 
         return audio_16khz
 
@@ -61,7 +64,6 @@ def decode_opus_to_pcm(audio_data: bytes) -> np.ndarray:
         print(f"Error decoding audio: {e}", file=sys.stderr)
         sys.stderr.flush()
         return np.array([], dtype=np.float32)
-
 
 def process_audio_chunk(audio_data: bytes):
     """Process incoming audio data and transcribe with Whisper"""
@@ -77,18 +79,17 @@ def process_audio_chunk(audio_data: bytes):
             return
 
         duration_s = len(audio_array) / 16000.0
-        print(f"Transcribing {duration_s:.2f}s of audio...", file=sys.stderr)
+        print(f"Transcribing {duration_s:.2f}s of audio with language={current_language}...", file=sys.stderr)
         sys.stderr.flush()
 
         # Prepare audio for Whisper (expects 16kHz mono)
         inputs = processor(audio_array, sampling_rate=16000, return_tensors="pt")
 
-        # Generate transcription with Spanish language detection
-        # Force Spanish to improve accuracy for Spanish speech
+        # Generate transcription with currently selected language
         with torch.no_grad():
             predicted_ids = model.generate(
                 inputs["input_features"],
-                language="es"  # Force Spanish language
+                language=current_language
             )
 
         # Decode to text
@@ -120,7 +121,19 @@ def read_exact(n: int) -> bytes:
         buf.extend(chunk)
     return bytes(buf)
 
+def read_line() -> str:
+    """Read a line from stdin (up to newline), or empty string on EOF"""
+    line = b''
+    while True:
+        char = sys.stdin.buffer.read(1)
+        if not char:
+            return ''
+        if char == b'\n':
+            return line.decode('utf-8', errors='ignore')
+        line += char
+
 def main():
+    global current_language
     print("Python audio processor started", file=sys.stderr)
     sys.stderr.flush()
 
@@ -132,10 +145,27 @@ def main():
             header = read_exact(4)
             if not header:
                 break
+
             (length,) = struct.unpack('<I', header)
+
+            # Check for special marker for commands (0xFFFFFFFE)
+            if length == 0xFFFFFFFE:
+                # Read JSON command line
+                command_line = read_line()
+                if command_line:
+                    try:
+                        command = json.loads(command_line)
+                        if command.get('type') == 'set_language':
+                            current_language = command.get('language', 'es')
+                            print(f"Language switched to: {current_language}", file=sys.stderr)
+                            sys.stderr.flush()
+                    except json.JSONDecodeError as e:
+                        print(f"Error parsing command: {e}", file=sys.stderr)
+                        sys.stderr.flush()
+                continue
+
             if length <= 0 or length > MAX_SEGMENT_BYTES:
                 # Skip unreasonable segment lengths
-                # Drain and discard
                 _ = read_exact(length) if length > 0 and length <= MAX_SEGMENT_BYTES else b''
                 continue
 

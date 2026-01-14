@@ -17,8 +17,8 @@ export function useMicrophone() {
   const chunkBufferRef = useRef<Blob[]>([])
   const totalBytesRef = useRef<number>(0)
   const MAX_SEGMENT_BYTES = 10 * 1024 * 1024 // 10MB cap per segment
-  const VAD_THRESHOLD_RMS = 0.02 // tweak as needed
-  const VAD_MIN_SILENCE_MS = 600 // silence duration to consider end-of-speech
+  const VAD_THRESHOLD_RMS = 0.04 // increased threshold to reduce false positives from noise
+  const VAD_MIN_SILENCE_MS = 800 // increased silence duration for more stable detection
 
   // Enumerate devices on mount
   useEffect(() => {
@@ -71,9 +71,9 @@ export function useMicrophone() {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           deviceId: deviceId ? { exact: deviceId } : undefined,
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
+          echoCancellation: false, // Disable - can distort speech
+          noiseSuppression: false, // Disable - can remove important frequencies
+          autoGainControl: true, // Keep enabled - helps with consistent levels
           sampleRate: 48000,
           channelCount: 1,
         },

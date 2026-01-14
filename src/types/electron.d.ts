@@ -2,6 +2,7 @@ export interface ElectronAPI {
   sendAudioChunk: (audioData: Uint8Array) => void
   onTranscript: (callback: (text: string) => void) => void
   onModelProgress: (callback: (status: string, message: string) => void) => void
+  setLanguage: (language: string) => void
 }
 
 declare global {

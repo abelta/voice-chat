@@ -17,6 +17,14 @@ export default function App() {
   const [transcripts, setTranscripts] = useState<string[]>([])
   const [modelLoading, setModelLoading] = useState(false)
   const [modelMessage, setModelMessage] = useState<string>('')
+  const [selectedLanguage, setSelectedLanguage] = useState<string>('es')
+
+  // Send language preference to main process
+  useEffect(() => {
+    if (window.electron?.setLanguage) {
+      window.electron.setLanguage(selectedLanguage)
+    }
+  }, [selectedLanguage])
 
   // Listen for transcripts from Python process
   useEffect(() => {
@@ -100,7 +108,26 @@ export default function App() {
         )}
 
         <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 shadow-lg shadow-slate-900/50">
-          <p className="mb-4 text-sm font-semibold text-slate-200">Microphone</p>
+          <p className="mb-4 text-sm font-semibold text-slate-200">Settings</p>
+
+          {/* Language Selector */}
+          <div className="mb-4">
+            <label htmlFor="language" className="mb-1.5 block text-xs text-slate-400">
+              Language
+            </label>
+            <select
+              id="language"
+              value={selectedLanguage}
+              onChange={(e) => setSelectedLanguage(e.target.value)}
+              className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-200 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            >
+              <option value="es">🇪🇸 Español (Spanish)</option>
+              <option value="en">🇬🇧 English</option>
+              <option value="fr">🇫🇷 Français (French)</option>
+              <option value="de">🇩🇪 Deutsch (German)</option>
+              <option value="pt">🇵🇹 Português (Portuguese)</option>
+            </select>
+          </div>
 
           {/* Device Selector */}
           <div className="mb-4">

@@ -15,4 +15,7 @@ contextBridge.exposeInMainWorld('electron', {
       callback(data.status, data.message)
     })
   },
+  setLanguage: (language: string) => {
+    ipcRenderer.send('set-language', language)
+  },
 })

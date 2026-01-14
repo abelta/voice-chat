@@ -4,6 +4,7 @@ import started from 'electron-squirrel-startup'
 import path from 'node:path'
 
 let pythonProcess: ChildProcess | null = null
+let currentLanguage: string = 'es'
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (started) {
@@ -96,6 +97,19 @@ ipcMain.on('audio-chunk', (event, audioData: Uint8Array) => {
   if (pythonProcess && pythonProcess.stdin.writable) {
     // Send audio data to Python process
     pythonProcess.stdin.write(Buffer.from(audioData))
+  }
+})
+
+ipcMain.on('set-language', (event, language: string) => {
+  currentLanguage = language
+  if (pythonProcess && pythonProcess.stdin.writable) {
+    // Send language preference to Python using special marker
+    // 0xFFFFFFFE is the marker for JSON command
+    const marker = Buffer.allocUnsafe(4)
+    marker.writeUInt32LE(0xfffffffe, 0)
+    const commandJson = JSON.stringify({ type: 'set_language', language })
+    pythonProcess.stdin.write(marker)
+    pythonProcess.stdin.write(Buffer.from(commandJson + '\n', 'utf-8'))
   }
 })
 
