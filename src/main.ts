@@ -3,17 +3,17 @@ import { app, BrowserWindow, ipcMain } from 'electron'
 import started from 'electron-squirrel-startup'
 import path from 'node:path'
 
-let pythonProcess: ChildProcess | null = null
-let currentLanguage: string = 'es'
+let pythonAudioProcess: ChildProcess | null = null
+let mainWindow: BrowserWindow | null = null
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (started) {
   app.quit()
 }
 
-const createWindow = () => {
+const createWindow = (): BrowserWindow => {
   // Create the browser window.
-  const mainWindow = new BrowserWindow({
+  const window = new BrowserWindow({
     width: 800,
     height: 600,
     webPreferences: {
@@ -23,20 +23,22 @@ const createWindow = () => {
 
   // and load the index.html of the app.
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
-    mainWindow.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL)
+    window.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL)
   } else {
-    mainWindow.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`))
+    window.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`))
   }
 
   // Open the DevTools.
-  mainWindow.webContents.openDevTools()
+  window.webContents.openDevTools()
+  return window
 }
 
-function startPythonAudioProcess() {
+const startPythonAudioProcess = () => {
   const scriptPath = path.join(__dirname, '../../python/audio_processor.py')
-  pythonProcess = spawn('python3', [scriptPath])
+  console.log(`Starting Python process from: ${scriptPath}`)
+  pythonAudioProcess = spawn('python3', [scriptPath])
 
-  pythonProcess.stdout.on('data', (data: Buffer) => {
+  pythonAudioProcess.stdout.on('data', (data: Buffer) => {
     // Parse JSON from Python stdout
     const lines = data.toString().trim().split('\n')
     for (const line of lines) {
@@ -44,16 +46,14 @@ function startPythonAudioProcess() {
         const parsed = JSON.parse(line)
         if (parsed.type === 'transcript') {
           // Send transcript to all renderer windows
-          BrowserWindow.getAllWindows().forEach((win) => {
-            win.webContents.send('transcript', parsed.text)
-          })
+
+          mainWindow?.webContents.send('transcript', parsed.text)
         } else if (parsed.type === 'model_progress') {
           // Send model progress to all renderer windows
-          BrowserWindow.getAllWindows().forEach((win) => {
-            win.webContents.send('model-progress', {
-              status: parsed.status,
-              message: parsed.message,
-            })
+          console.log(`Model progress: ${parsed.status} - ${parsed.message}`)
+          mainWindow?.webContents.send('model-progress', {
+            status: parsed.status,
+            message: parsed.message,
           })
         }
       } catch {
@@ -63,16 +63,42 @@ function startPythonAudioProcess() {
     }
   })
 
-  pythonProcess.on('close', (code: number) => {
+  pythonAudioProcess.stderr.on('data', (data: Buffer) => {
+    console.log(`Python stderr: ${data.toString()}`)
+  })
+
+  pythonAudioProcess.on('close', (code: number) => {
     console.log(`Python process exited with code ${code}`)
   })
+
+  pythonAudioProcess.on('error', (err: any) => {
+    console.error(`Failed to start Python process: ${err}`)
+  })
+
+  // Initialize the model as soon as the process starts (with a small delay to ensure readiness)
+  setTimeout(() => {
+    console.log(
+      `Attempting to send initialize_model command. stdin writable: ${pythonAudioProcess?.stdin.writable}`,
+    )
+    if (pythonAudioProcess && pythonAudioProcess.stdin.writable) {
+      console.log('Sending initialize_model command to Python process')
+      const marker = Buffer.allocUnsafe(4)
+      marker.writeUInt32LE(0xfffffffe, 0)
+      const commandJson = JSON.stringify({ type: 'initialize_model' })
+      pythonAudioProcess.stdin.write(marker)
+      pythonAudioProcess.stdin.write(Buffer.from(commandJson + '\n', 'utf-8'))
+      console.log('Command sent')
+    } else {
+      console.log('Python process stdin not writable')
+    }
+  }, 500)
 }
 
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.on('ready', () => {
-  createWindow()
+  mainWindow = createWindow()
   startPythonAudioProcess()
 })
 
@@ -85,37 +111,36 @@ app.on('window-all-closed', () => {
   }
 })
 
+// On OS X it's common to re-create a window in the app when the
 app.on('activate', () => {
-  // On OS X it's common to re-create a window in the app when the
   // dock icon is clicked and there are no other windows open.
   if (BrowserWindow.getAllWindows().length === 0) {
-    createWindow()
+    mainWindow = createWindow()
   }
 })
 
 ipcMain.on('audio-chunk', (event, audioData: Uint8Array) => {
-  if (pythonProcess && pythonProcess.stdin.writable) {
+  if (pythonAudioProcess && pythonAudioProcess.stdin.writable) {
     // Send audio data to Python process
-    pythonProcess.stdin.write(Buffer.from(audioData))
+    pythonAudioProcess.stdin.write(Buffer.from(audioData))
   }
 })
 
 ipcMain.on('set-language', (event, language: string) => {
-  currentLanguage = language
-  if (pythonProcess && pythonProcess.stdin.writable) {
+  if (pythonAudioProcess && pythonAudioProcess.stdin.writable) {
     // Send language preference to Python using special marker
     // 0xFFFFFFFE is the marker for JSON command
     const marker = Buffer.allocUnsafe(4)
     marker.writeUInt32LE(0xfffffffe, 0)
     const commandJson = JSON.stringify({ type: 'set_language', language })
-    pythonProcess.stdin.write(marker)
-    pythonProcess.stdin.write(Buffer.from(commandJson + '\n', 'utf-8'))
+    pythonAudioProcess.stdin.write(marker)
+    pythonAudioProcess.stdin.write(Buffer.from(commandJson + '\n', 'utf-8'))
   }
 })
 
 app.on('quit', () => {
-  if (pythonProcess) {
-    pythonProcess.kill()
+  if (pythonAudioProcess) {
+    pythonAudioProcess.kill()
   }
 })
 

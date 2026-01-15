@@ -159,6 +159,10 @@ def main():
                             current_language = command.get('language', 'es')
                             print(f"Language switched to: {current_language}", file=sys.stderr)
                             sys.stderr.flush()
+                        elif command.get('type') == 'initialize_model':
+                            print("Initializing model on startup...", file=sys.stderr)
+                            sys.stderr.flush()
+                            initialize_model()
                     except json.JSONDecodeError as e:
                         print(f"Error parsing command: {e}", file=sys.stderr)
                         sys.stderr.flush()
