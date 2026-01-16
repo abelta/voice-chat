@@ -1,4 +1,4 @@
-import { createContext, useCallback, useRef, useState, ReactNode } from 'react'
+import { createContext, useCallback, useEffect, useRef, useState, ReactNode } from 'react'
 
 import useDevices from '@/hooks/useDevices'
 
@@ -37,6 +37,20 @@ const MicrophoneProvider = ({ children }: { children: ReactNode }) => {
   const VAD_MIN_SILENCE_MS = 800
 
   const { devices } = useDevices()
+
+  // Always start listening on mount; stop on unmount.
+  useEffect(() => {
+    void startListening()
+    return () => void stopListening()
+  }, [])
+
+  // Restart when device changes
+  useEffect(() => {
+    if (isListening) {
+      void stopListening()
+      setTimeout(() => void startListening(), 100)
+    }
+  }, [selectedDeviceId])
 
   const sendBufferedSegment = useCallback(async () => {
     if (chunkBufferRef.current.length === 0) return

@@ -28,8 +28,16 @@ const createWindow = (): BrowserWindow => {
     window.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`))
   }
 
-  // Open the DevTools.
-  window.webContents.openDevTools()
+  // Enable dev tools with F12 only in development mode
+  if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
+    window.webContents.on('before-input-event', (event, input) => {
+      if (input.key.toLowerCase() === 'f12') {
+        window.webContents.toggleDevTools()
+        event.preventDefault()
+      }
+    })
+  }
+
   return window
 }
 

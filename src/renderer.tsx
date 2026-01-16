@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { DevicesProvider } from './Context/DevicesContext'
 import { MicrophoneProvider } from './Context/MicrophoneContext'
+import { TranscriptsProvider } from './Context/TranscriptsContext'
 
 const container = document.getElementById('root')
 if (container) {
@@ -11,7 +12,9 @@ if (container) {
   root.render(
     <DevicesProvider>
       <MicrophoneProvider>
-        <App />
+        <TranscriptsProvider>
+          <App />
+        </TranscriptsProvider>
       </MicrophoneProvider>
     </DevicesProvider>,
   )

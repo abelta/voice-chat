@@ -1,14 +1,23 @@
+import { useEffect } from 'react'
+
 import classNames from '@/lib/classNames'
 
 const LanguageSelector = ({
   className,
-  value,
+  selectedLanguage,
   onChange,
 }: {
   className?: string
-  value: string
+  selectedLanguage: string
   onChange: (value: string) => void
 }) => {
+  // Send language preference to main process
+  useEffect(() => {
+    if (window.electron?.setLanguage) {
+      window.electron.setLanguage(selectedLanguage)
+    }
+  }, [selectedLanguage])
+
   return (
     <div className={classNames('mb-4', className)}>
       <label htmlFor="language" className="mb-1.5 block text-xs text-slate-400">
@@ -16,7 +25,7 @@ const LanguageSelector = ({
       </label>
       <select
         id="language"
-        value={value}
+        value={selectedLanguage}
         onChange={(e) => onChange(e.target.value)}
         className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-200 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
       >
