@@ -16,26 +16,46 @@ def initialize_model():
     global processor, model
     if processor is None or model is None:
         # Send progress to stdout (main process reads this)
-        progress_msg = json.dumps({"type": "model_progress", "status": "loading", "message": "Loading Whisper base model..."})
+        progress_msg = json.dumps({
+            "type": "model_progress",
+            "status": "loading",
+            "message": "Loading Whisper base model...",
+            "progress": 5,
+        })
         print(progress_msg, flush=True)
         print("Loading Whisper base model...", file=sys.stderr)
         sys.stderr.flush()
 
         try:
             processor = WhisperProcessor.from_pretrained("openai/whisper-base")
-            progress_msg = json.dumps({"type": "model_progress", "status": "loading", "message": "Loading model weights..."})
+            progress_msg = json.dumps({
+                "type": "model_progress",
+                "status": "loading",
+                "message": "Loading model weights...",
+                "progress": 40,
+            })
             print(progress_msg, flush=True)
 
             model = WhisperForConditionalGeneration.from_pretrained("openai/whisper-base")
             model.eval()  # Set to evaluation mode
 
             # Send completion message
-            progress_msg = json.dumps({"type": "model_progress", "status": "ready", "message": "Model loaded successfully"})
+            progress_msg = json.dumps({
+                "type": "model_progress",
+                "status": "ready",
+                "message": "Model loaded successfully",
+                "progress": 100,
+            })
             print(progress_msg, flush=True)
             print("Model loaded successfully", file=sys.stderr)
             sys.stderr.flush()
         except Exception as e:
-            error_msg = json.dumps({"type": "model_progress", "status": "error", "message": f"Error loading model: {str(e)}"})
+            error_msg = json.dumps({
+                "type": "model_progress",
+                "status": "error",
+                "message": f"Error loading model: {str(e)}",
+                "progress": 0,
+            })
             print(error_msg, flush=True)
             print(f"Error loading model: {e}", file=sys.stderr)
             sys.stderr.flush()
@@ -123,14 +143,18 @@ def read_exact(n: int) -> bytes:
 
 def read_line() -> str:
     """Read a line from stdin (up to newline), or empty string on EOF"""
-    line = b''
-    while True:
-        char = sys.stdin.buffer.read(1)
-        if not char:
+    try:
+        line = sys.stdin.buffer.readline()
+        if not line:
             return ''
-        if char == b'\n':
-            return line.decode('utf-8', errors='ignore')
-        line += char
+        # Remove trailing newline if present
+        if line.endswith(b'\n'):
+            line = line[:-1]
+        return line.decode('utf-8', errors='ignore')
+    except Exception as e:
+        print(f"Error reading line: {e}", file=sys.stderr)
+        sys.stderr.flush()
+        return ''
 
 def main():
     global current_language

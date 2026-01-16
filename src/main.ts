@@ -50,10 +50,14 @@ const startPythonAudioProcess = () => {
           mainWindow?.webContents.send('transcript', parsed.text)
         } else if (parsed.type === 'model_progress') {
           // Send model progress to all renderer windows
-          console.log(`Model progress: ${parsed.status} - ${parsed.message}`)
+          console.log(
+            `Model progress: ${parsed.status} - ${parsed.message}` +
+              (parsed.progress !== undefined ? ` (${parsed.progress}%)` : ''),
+          )
           mainWindow?.webContents.send('model-progress', {
             status: parsed.status,
             message: parsed.message,
+            progress: parsed.progress,
           })
         }
       } catch {
@@ -75,23 +79,35 @@ const startPythonAudioProcess = () => {
     console.error(`Failed to start Python process: ${err}`)
   })
 
-  // Initialize the model as soon as the process starts (with a small delay to ensure readiness)
-  setTimeout(() => {
-    console.log(
-      `Attempting to send initialize_model command. stdin writable: ${pythonAudioProcess?.stdin.writable}`,
-    )
-    if (pythonAudioProcess && pythonAudioProcess.stdin.writable) {
+  // Initialize the model as soon as the process starts (with retry logic)
+  const initializeModelWithRetry = (attempts = 0, maxAttempts = 5) => {
+    if (attempts >= maxAttempts) {
+      console.error('Failed to send initialize_model command after multiple attempts')
+      return
+    }
+
+    if (!pythonAudioProcess || !pythonAudioProcess.stdin.writable) {
+      console.log(`Python process not ready, retrying... (attempt ${attempts + 1}/${maxAttempts})`)
+      setTimeout(() => initializeModelWithRetry(attempts + 1, maxAttempts), 500)
+      return
+    }
+
+    try {
       console.log('Sending initialize_model command to Python process')
       const marker = Buffer.allocUnsafe(4)
       marker.writeUInt32LE(0xfffffffe, 0)
       const commandJson = JSON.stringify({ type: 'initialize_model' })
       pythonAudioProcess.stdin.write(marker)
       pythonAudioProcess.stdin.write(Buffer.from(commandJson + '\n', 'utf-8'))
-      console.log('Command sent')
-    } else {
-      console.log('Python process stdin not writable')
+      console.log('Model initialization command sent successfully')
+    } catch (err) {
+      console.error('Error sending initialize_model command:', err)
+      // Retry if write failed
+      setTimeout(() => initializeModelWithRetry(attempts + 1, maxAttempts), 500)
     }
-  }, 500)
+  }
+
+  initializeModelWithRetry()
 }
 
 // This method will be called when Electron has finished
