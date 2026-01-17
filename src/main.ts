@@ -38,6 +38,9 @@ const createWindow = (): BrowserWindow => {
     })
   }
 
+  // Remove the application menu
+  window.removeMenu()
+
   return window
 }
 
