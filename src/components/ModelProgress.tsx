@@ -7,7 +7,8 @@ const ModelProgress = ({ className }: { className?: string }) => {
   return (
     <div
       className={classNames(
-        'rounded-xl border border-blue-700 bg-blue-900/40 p-6 shadow-lg',
+        'rounded-xl border border-black p-2 text-black transition-colors duration-500 ease-in-out',
+        { 'bg-green-300': ready && !errored, 'bg-blue-300': loading, 'bg-red-300': errored },
         className,
       )}
     >
@@ -16,7 +17,7 @@ const ModelProgress = ({ className }: { className?: string }) => {
           <div className="h-5 w-5 animate-spin rounded-full border-2 border-blue-400 border-t-transparent"></div>
         )}
         <div className="flex-1">
-          <p className="text-sm font-semibold text-blue-200">
+          <p className="text-sm font-semibold">
             {loading && (
               <>
                 {message}
