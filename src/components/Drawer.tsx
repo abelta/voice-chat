@@ -18,7 +18,7 @@ const Drawer = () => {
 
   // Close when model is ready and no error.
   useEffect(() => {
-    if (modelReady && !error) {
+    if (modelReady && !error && isOpen) {
       const timeout = setTimeout(() => {
         close()
       }, 1000)
