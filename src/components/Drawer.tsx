@@ -11,63 +11,49 @@ import useModelProgress from '@/hooks/useModelProgress'
 import classNames from '@/lib/classNames'
 
 const Drawer = () => {
-  const { isListening, error, selectedDeviceId, setSelectedDeviceId } = useMicrophone()
-  const [selectedLanguage, setSelectedLanguage] = useState<string>('es')
-  const { ready: modelReady } = useModelProgress()
-  const { isOpen, close } = useDrawer()
+  const { isListening, error } = useMicrophone()
+  const { ready } = useModelProgress()
+  const { isOpen, close, toggle } = useDrawer()
 
   // Close when model is ready and no error.
   useEffect(() => {
-    if (modelReady && !error && isOpen) {
+    if (ready && !error && isOpen) {
       const timeout = setTimeout(() => {
         close()
       }, 1000)
 
       return () => clearTimeout(timeout)
     }
-  }, [modelReady, error, close])
+  }, [ready, error, close])
 
   return (
-    <section
+    <div
       className={classNames(
-        'fixed left-0 top-0 h-full w-full bg-yellow-100 p-6 shadow-lg transition-transform duration-500 ease-in-out',
-        { 'translate-x-0': isOpen, '-translate-x-full': !isOpen },
+        'fixed left-0 top-0 h-full w-full bg-white p-6 pr-10 shadow-lg transition-transform duration-500 ease-in-out',
+        { 'translate-x-0': isOpen, '-translate-x-[calc(100%-1rem)]': !isOpen },
       )}
     >
       <p className="my-4 text-lg font-semibold text-black">Settings</p>
 
       <ModelProgress className="mb-4" />
-      <LanguageSelector
-        className="mb-4"
-        selectedLanguage={selectedLanguage}
-        onChange={setSelectedLanguage}
-      />
-      <DeviceSelector className="mb-4" value={selectedDeviceId} onChange={setSelectedDeviceId} />
+      <LanguageSelector className="mb-4" />
+      <DeviceSelector className="mb-4" />
 
       <AudioBar className="mb-2" />
       <p className="text-xs text-slate-400">{isListening ? 'Listening (auto)' : 'Not listening'}</p>
       {error && <p className="mt-2 text-xs text-red-400">{error}</p>}
-    </section>
+
+      <button
+        className="absolute right-0 top-0 h-full w-4 bg-black"
+        onClick={() => {
+          if (ready && !error) {
+            toggle()
+          }
+        }}
+        aria-label="Close Settings"
+      />
+    </div>
   )
 }
 
-const DrawerButton = ({ className }: { className?: string }) => {
-  const { toggle, isOpen } = useDrawer()
-
-  return (
-    <button
-      onClick={toggle}
-      className={classNames(
-        'text-black transition-transform duration-500 ease-in-out ',
-        { 'rotate-180': isOpen },
-        className,
-      )}
-      aria-label="Settings"
-    >
-      <Settings size={24} />
-    </button>
-  )
-}
-
-export { DrawerButton }
 export default Drawer

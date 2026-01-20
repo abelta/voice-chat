@@ -2,8 +2,8 @@ import { createContext, useEffect, useState, ReactNode, useCallback } from 'reac
 
 interface DevicesContextType {
   devices: MediaDeviceInfo[]
-  selectedDeviceId: string
-  setSelectedDeviceId: (deviceId: string) => void
+  selectedDevice: MediaDeviceInfo | undefined
+  setSelectedDevice: (deviceId: string) => void
   isLoading: boolean
 }
 
@@ -11,10 +11,18 @@ const DevicesContext = createContext<DevicesContextType | undefined>(undefined)
 
 const DevicesProvider = ({ children }: { children: ReactNode }) => {
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([])
-  const [selectedDeviceId, setSelectedDeviceId] = useState<string>('auto')
-  const [isLoading, setIsLoading] = useState(true)
+  const [selectedDevice, _setSelectedDevice] = useState<MediaDeviceInfo | undefined>(undefined)
+  const [isLoading, setIsLoading] = useState(false)
+
+  const setSelectedDevice = (deviceId: string) => {
+    const device = devices.find((d) => d.deviceId === deviceId)
+    if (device) {
+      _setSelectedDevice(device)
+    }
+  }
 
   const loadDevices = useCallback(async () => {
+    setIsLoading(true)
     try {
       const deviceList = await navigator.mediaDevices.enumerateDevices()
       const audioInputs = deviceList.filter((d) => d.kind === 'audioinput')
@@ -26,15 +34,22 @@ const DevicesProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [])
 
+  // Listen for device changes
   useEffect(() => {
     loadDevices()
-    // Listen for device changes
     navigator.mediaDevices.addEventListener('devicechange', loadDevices)
     return () => navigator.mediaDevices.removeEventListener('devicechange', loadDevices)
   }, [loadDevices])
 
+  // Auto-select first device if none selected
+  useEffect(() => {
+    if (devices.length > 0 && !selectedDevice) {
+      _setSelectedDevice(devices[0])
+    }
+  }, [devices, selectedDevice])
+
   return (
-    <DevicesContext.Provider value={{ devices, selectedDeviceId, setSelectedDeviceId, isLoading }}>
+    <DevicesContext.Provider value={{ devices, selectedDevice, setSelectedDevice, isLoading }}>
       {children}
     </DevicesContext.Provider>
   )

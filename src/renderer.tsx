@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { DevicesProvider } from './Context/DevicesContext'
 import { DrawerProvider } from './Context/DrawerContext'
+import { LanguageProvider } from './Context/LanguageContext'
 import { MicrophoneProvider } from './Context/MicrophoneContext'
 import { TranscriptsProvider } from './Context/TranscriptsContext'
 
@@ -14,9 +15,11 @@ if (container) {
     <DevicesProvider>
       <MicrophoneProvider>
         <TranscriptsProvider>
-          <DrawerProvider>
-            <App />
-          </DrawerProvider>
+          <LanguageProvider>
+            <DrawerProvider>
+              <App />
+            </DrawerProvider>
+          </LanguageProvider>
         </TranscriptsProvider>
       </MicrophoneProvider>
     </DevicesProvider>,

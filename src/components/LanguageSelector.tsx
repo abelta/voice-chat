@@ -1,39 +1,38 @@
-import { useEffect } from 'react'
-
+import useLanguages from '@/hooks/useLanguages'
 import classNames from '@/lib/classNames'
 
 const LanguageSelector = ({
   className,
-  selectedLanguage,
   onChange,
 }: {
   className?: string
-  selectedLanguage: string
-  onChange: (value: string) => void
+  onChange?: (value: string) => void
 }) => {
-  // Send language preference to main process
-  useEffect(() => {
-    if (window.electron?.setLanguage) {
-      window.electron.setLanguage(selectedLanguage)
+  const { AVAILABLE_LANGUAGES, selectedLanguage, setSelectedLanguage } = useLanguages()
+
+  const handleChange = (languageId: string) => {
+    setSelectedLanguage(languageId)
+    if (onChange) {
+      onChange(languageId)
     }
-  }, [selectedLanguage])
+  }
 
   return (
     <div className={classNames('mb-4', className)}>
-      <label htmlFor="language" className="mb-1.5 block text-xs text-slate-400">
+      <label htmlFor="language" className="mb-1.5 block text-xs text-black">
         Language
       </label>
       <select
         id="language"
         value={selectedLanguage}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-200 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+        onChange={(e) => handleChange(e.target.value)}
+        className="w-full rounded-lg border border-black bg-white px-3 py-2 text-sm text-black focus:ring-1"
       >
-        <option value="es">Español (Spanish)</option>
-        <option value="en">English</option>
-        <option value="fr">Français (French)</option>
-        <option value="de">Deutsch (German)</option>
-        <option value="pt">Português (Portuguese)</option>
+        {AVAILABLE_LANGUAGES.map((lang) => (
+          <option key={lang.id} value={lang.id}>
+            {lang.name}
+          </option>
+        ))}
       </select>
     </div>
   )

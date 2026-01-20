@@ -6,8 +6,6 @@ interface MicrophoneContextType {
   isListening: boolean
   error: string | null
   audioLevel: number
-  selectedDeviceId: string
-  setSelectedDeviceId: (deviceId: string) => void
   startListening: () => Promise<void>
   stopListening: () => Promise<void>
   sendBufferedSegment: () => Promise<void>
@@ -19,7 +17,6 @@ const MicrophoneProvider = ({ children }: { children: ReactNode }) => {
   const [isListening, setIsListening] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [audioLevel, setAudioLevel] = useState(0)
-  const [selectedDeviceId, setSelectedDeviceId] = useState<string>('auto')
 
   const streamRef = useRef<MediaStream | null>(null)
   const analyserRef = useRef<AnalyserNode | null>(null)
@@ -36,7 +33,7 @@ const MicrophoneProvider = ({ children }: { children: ReactNode }) => {
   const VAD_THRESHOLD_RMS = 0.04
   const VAD_MIN_SILENCE_MS = 800
 
-  const { devices } = useDevices()
+  const { selectedDevice } = useDevices()
 
   // Always start listening on mount; stop on unmount.
   useEffect(() => {
@@ -50,7 +47,7 @@ const MicrophoneProvider = ({ children }: { children: ReactNode }) => {
       void stopListening()
       setTimeout(() => void startListening(), 100)
     }
-  }, [selectedDeviceId])
+  }, [selectedDevice])
 
   const sendBufferedSegment = useCallback(async () => {
     if (chunkBufferRef.current.length === 0) return
@@ -70,28 +67,13 @@ const MicrophoneProvider = ({ children }: { children: ReactNode }) => {
   }, [])
 
   const startListening = useCallback(async () => {
+    console.log('START LISTENING with device:', selectedDevice)
     try {
-      let deviceId: string | undefined
-
-      if (selectedDeviceId === 'auto') {
-        // Auto-select: Find a non-Bluetooth microphone to preserve audio quality
-        const audioInputs = devices?.filter((d) => d.kind === 'audioinput')
-        const nonBluetoothMic = audioInputs.find(
-          (d) =>
-            !d.label.toLowerCase().includes('bluetooth') &&
-            !d.label.toLowerCase().includes('headset'),
-        )
-        deviceId = nonBluetoothMic?.deviceId
-      } else {
-        // Use explicitly selected device
-        deviceId = selectedDeviceId
-      }
-
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
-          deviceId: deviceId ? { exact: deviceId } : undefined,
-          echoCancellation: false, // Disable - can distort speech
-          noiseSuppression: false, // Disable - can remove important frequencies
+          deviceId: selectedDevice ? { exact: selectedDevice.deviceId } : undefined,
+          echoCancellation: true, // Disable - can distort speech
+          noiseSuppression: true, // Disable - can remove important frequencies
           autoGainControl: true, // Keep enabled - helps with consistent levels
           sampleRate: 48000,
           channelCount: 1,
@@ -186,7 +168,7 @@ const MicrophoneProvider = ({ children }: { children: ReactNode }) => {
       setError(err instanceof Error ? err.message : 'Failed to access microphone')
       setIsListening(false)
     }
-  }, [sendBufferedSegment, selectedDeviceId])
+  }, [sendBufferedSegment, selectedDevice])
 
   const stopListening = useCallback(async () => {
     // Flush any remaining segment and wait for it to complete
@@ -219,8 +201,6 @@ const MicrophoneProvider = ({ children }: { children: ReactNode }) => {
         isListening,
         error,
         audioLevel,
-        selectedDeviceId,
-        setSelectedDeviceId,
         startListening,
         stopListening,
         sendBufferedSegment,
