@@ -1,6 +1,6 @@
 import { useContext } from 'react'
 
-import DevicesContext from '@/Context/DevicesContext'
+import DevicesContext from '@/context/DevicesContext'
 
 const useDevices = () => {
   const context = useContext(DevicesContext)

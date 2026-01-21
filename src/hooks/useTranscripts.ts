@@ -1,6 +1,6 @@
 import { useContext } from 'react'
 
-import TranscriptsContext from '@/Context/TranscriptsContext'
+import TranscriptsContext from '@/context/TranscriptsContext'
 
 const useTranscripts = () => {
   const context = useContext(TranscriptsContext)

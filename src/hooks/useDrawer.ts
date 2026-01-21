@@ -1,6 +1,6 @@
 import { useContext } from 'react'
 
-import DrawerContext from '@/Context/DrawerContext'
+import DrawerContext from '@/context/DrawerContext'
 
 const useDrawer = () => {
   const context = useContext(DrawerContext)

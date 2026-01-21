@@ -1,6 +1,6 @@
 import { useContext } from 'react'
 
-import MicrophoneContext from '@/Context/MicrophoneContext'
+import MicrophoneContext from '@/context/MicrophoneContext'
 
 const useMicrophone = () => {
   const context = useContext(MicrophoneContext)
